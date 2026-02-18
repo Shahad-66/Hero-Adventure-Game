@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مغامرة البطل الصغير</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        
+        :root { 
+            --primary: #FF6B6B; --secondary: #4ECDC4; --accent: #FFE66D;
+            --grass: #2ecc71; --sky: #a29bfe; --turbo: #fdcb6e;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        
+        body {
+            margin: 0; font-family: 'Cairo', sans-serif; background: #2f3542;
+            display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden;
+        }
+
+        #app-container {
+            position: relative; width: 100vw; height: 100vh; max-width: 450px;
+            background: white; border-radius: 40px; overflow: hidden;
+            display: flex; flex-direction: column; border: 8px solid #f1f2f6;
+        }
+
+        #game-msg {
+            position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            background: rgba(255,255,255,0.95); padding: 25px; border-radius: 40px;
+            font-size: 2.2rem; font-weight: 900; z-index: 2000; text-align: center;
+            border: 8px solid var(--accent); transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+        #game-msg.show { transform: translate(-50%, -50%) scale(1); }
+
+        .screen {
+            position: absolute; inset: 0; background: white; z-index: 1000;
+            display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+        }
+        .active { display: flex; }
+
+        .hud { padding: 15px; display: flex; justify-content: space-between; align-items: center; background: #fff; z-index: 100; }
+
+        #energy-bar-container { width: 100%; height: 12px; background: #eee; }
+        #energy-fill { width: 0%; height: 100%; background: var(--turbo); transition: 0.3s; }
+
+        #game-view { flex-grow: 1; position: relative; background: var(--sky); overflow: hidden; }
+        canvas { display: block; width: 100%; height: 100%; position: relative; z-index: 10; }
+
+        #quiz-container {
+            position: absolute; inset: 15px; background: white; border-radius: 30px;
+            z-index: 200; display: none; flex-direction: column; align-items: center;
+            justify-content: center; padding: 20px; border: 6px solid var(--secondary);
+        }
+
+        .quiz-option {
+            font-size: 3.5rem; cursor: pointer; transition: 0.3s; padding: 10px; border-radius: 20px;
+            background: #f8f9fa; margin: 5px; min-width: 70px; text-align: center; border: 3px solid #eee;
+        }
+        .quiz-option.correct { background: var(--grass); color: white; transform: scale(0.9); }
+        .quiz-option.wrong { animation: shake 0.4s; background: #ff7675; }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+        .main-btn {
+            width: 90%; padding: 18px; margin: 8px; border-radius: 25px; border: none;
+            background: var(--grass); color: white; font-size: 1.4rem; font-weight: 900;
+            cursor: pointer; box-shadow: 0 8px 0 #27ae60; font-family: 'Cairo';
+        }
+        
+        #word-display { font-size: 3.5rem; letter-spacing: 10px; color: var(--primary); margin-bottom: 20px; min-height: 60px; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="game-msg">رائع! ⭐</div>
+
+    <div id="main-menu" class="screen active">
+        <div style="font-size: 5rem;">🚀</div>
+        <h1 style="color: var(--primary); margin: 0;">مغامرة البطل</h1>
+        <button class="main-btn" onclick="showIntro('forest')">🌳 رحلة الغابة</button>
+        <button class="main-btn" style="background: var(--secondary); box-shadow: 0 8px 0 #009688;" onclick="showIntro('quiz')">🧩 تحدي الأشكال</button>
+        <button class="main-btn" style="background: #a29bfe; box-shadow: 0 8px 0 #6c5ce7;" onclick="showIntro('letters')">🅰️ صيد الحروف</button>
+        <button class="main-btn" style="background: var(--turbo); box-shadow: 0 8px 0 #d35400;" onclick="showIntro('words')">✍️ باني الكلمات</button>
+    </div>
+
+    <div id="intro-screen" class="screen">
+        <h2 id="intro-title" style="color: var(--primary);"></h2>
+        <div id="intro-icon" style="font-size: 5rem; margin: 15px;"></div>
+        <p id="intro-desc" style="text-align: center; font-size: 1.3rem; font-weight: 700;"></p>
+        <button class="main-btn" id="start-now-btn">هيا نلعب! 🚀</button>
+    </div>
+
+    <div class="hud">
+        <button onclick="location.reload()" style="background:none; border:none; font-size:1.8rem;">🏠</button>
+        <div style="font-weight: 900; font-size: 1.2rem;">نقاطك: <span id="score" style="color: var(--primary);">0</span></div>
+        <div style="font-weight: 900; font-size: 1.2rem;">⏳ <span id="time">40</span></div>
+    </div>
+    <div id="energy-bar-container"><div id="energy-fill"></div></div>
+
+    <div id="game-view">
+        <div id="quiz-container">
+            <h2 id="quiz-instruction" style="margin: 0; color: var(--secondary);">جِد التوأم!</h2>
+            <div id="word-display"></div>
+            <div id="target-emoji" style="font-size: 6rem; margin: 10px 0;"></div>
+            <div id="quiz-options" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;"></div>
+        </div>
+        <canvas id="stage"></canvas>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 15px; background: #f1f2f6;">
+        <button style="background:var(--primary); color:white; border:none; padding:15px; border-radius:20px; font-size:2rem;" onpointerdown="moveBtn(-80)">➡️</button>
+        <button style="background:var(--primary); color:white; border:none; padding:15px; border-radius:20px; font-size:2rem;" onpointerdown="moveBtn(80)">⬅️</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    let score = 0, time = 40, gameActive = false, energy = 0;
+    let items = [], hero = { x: 0, y: 0, w: 100, h: 100, targetX: 0 };
+    let timerId;
+
+    const emojis = ['🍎', '🍌', '🚗', '🐱', '⚽', '🍓', '🍉', '🎈'];
+    const letters = ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د'];
+    const wordBank = [
+        { word: 'أسد', letters: ['أ', 'س', 'د'], icon: '🦁' },
+        { word: 'قط', letters: ['ق', 'ط'], icon: '🐱' },
+        { word: 'أب', letters: ['أ', 'ب'], icon: '👨' },
+        { word: 'يد', letters: ['ي', 'د'], icon: '✋' },
+        { word: 'موز', letters: ['م', 'و', 'ز'], icon: '🍌' }
+    ];
+
+    function setup() {
+        canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight;
+        hero.x = canvas.width / 2 - 50; hero.targetX = hero.x; hero.y = canvas.height - 120;
+    }
+
+    function showPopup(text) {
+        const msg = document.getElementById('game-msg');
+        msg.innerText = text; msg.classList.add('show');
+        setTimeout(() => msg.classList.remove('show'), 1200);
+    }
+
+    function showIntro(mode) {
+        document.getElementById('main-menu').classList.remove('active');
+        document.getElementById('intro-screen').classList.add('active');
+        if(mode === 'forest') setIntro("رحلة الغابة", "🌳", "اجمع الأشياء لتفوز!", startForest);
+        else if(mode === 'quiz') setIntro("تحدي الأشكال", "🧩", "اضغط على الشكل المشابه!", () => startGenericQuiz(emojis, "جِد التوأم!"));
+        else if(mode === 'letters') setIntro("صيد الحروف", "🅰️", "أين هذا الحرف؟", () => startGenericQuiz(letters, "أين هذا الحرف؟"));
+        else setIntro("باني الكلمات", "✍️", "رتب الحروف لتكون الكلمة!", startWords);
+    }
+
+    function setIntro(t, i, d, f) {
+        document.getElementById('intro-title').innerText = t;
+        document.getElementById('intro-icon').innerText = i;
+        document.getElementById('intro-desc').innerText = d;
+        document.getElementById('start-now-btn').onclick = f;
+    }
+
+    function moveBtn(delta) { hero.targetX += delta; }
+
+    function startTimer() {
+        clearInterval(timerId);
+        timerId = setInterval(() => { if(gameActive) { time--; document.getElementById('time').innerText = time; if(time <= 0) endGame(); } }, 1000);
+    }
+
+    // --- مستوى الغابة ---
+    function startForest() {
+        document.getElementById('intro-screen').classList.remove('active');
+        setup(); score = 0; time = 40; gameActive = true; startTimer(); gameLoop();
+    }
+
+    function gameLoop() {
+        if(!gameActive) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hero.x += (hero.targetX - hero.x) * 0.15;
+        ctx.font = "80px Arial"; ctx.fillText(score >= 100 ? "👑" : "", hero.x+10, hero.y);
+        ctx.fillText("👦", hero.x, hero.y + 70);
+        if(Math.random() < 0.04) items.push({ x: Math.random()*(canvas.width-60), y: -50, e: emojis[Math.floor(Math.random()*emojis.length)], s: 4 });
+        items.forEach((it, i) => {
+            it.y += it.s; ctx.font = "50px Arial"; ctx.fillText(it.e, it.x, it.y);
+            if(it.y > hero.y && it.y < hero.y + 80 && it.x > hero.x - 20 && it.x < hero.x + 80) {
+                score += 10; items.splice(i, 1); document.getElementById('score').innerText = score;
+            }
+        });
+        requestAnimationFrame(gameLoop);
+    }
+
+    // --- مستوى الأشكال والحروف ---
+    function startGenericQuiz(dataSet, instruction) {
+        document.getElementById('intro-screen').classList.remove('active');
+        document.getElementById('quiz-container').style.display = 'flex';
+        document.getElementById('quiz-instruction').innerText = instruction;
+        document.getElementById('word-display').innerText = '';
+        score = 0; time = 30; gameActive = true; startTimer();
+        generateRound(dataSet);
+    }
+
+    function generateRound(dataSet) {
+        const target = dataSet[Math.floor(Math.random() * dataSet.length)];
+        document.getElementById('target-emoji').innerText = target;
+        const optionsDiv = document.getElementById('quiz-options');
+        optionsDiv.innerHTML = '';
+        let choices = [target];
+        while(choices.length < 4) { let rand = dataSet[Math.floor(Math.random()*dataSet.length)]; if(!choices.includes(rand)) choices.push(rand); }
+        choices.sort(() => Math.random() - 0.5);
+        choices.forEach(c => {
+            const btn = document.createElement('div'); btn.className = 'quiz-option'; btn.innerText = c;
+            btn.onclick = () => { if(c === target) { score += 20; showPopup("بطل! ✨"); generateRound(dataSet); document.getElementById('score').innerText = score; } else btn.classList.add('wrong'); };
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    // --- المستوى الجديد: باني الكلمات ---
+    let currentWordObj, currentStep = 0;
+    function startWords() {
+        document.getElementById('intro-screen').classList.remove('active');
+        document.getElementById('quiz-container').style.display = 'flex';
+        document.getElementById('quiz-instruction').innerText = "رتب الحروف!";
+        score = 0; time = 45; gameActive = true; startTimer();
+        generateWordRound();
+    }
+
+    function generateWordRound() {
+        currentWordObj = wordBank[Math.floor(Math.random() * wordBank.length)];
+        currentStep = 0;
+        document.getElementById('target-emoji').innerText = currentWordObj.icon;
+        document.getElementById('word-display').innerText = "_ ".repeat(currentWordObj.letters.length);
+        
+        const optionsDiv = document.getElementById('quiz-options');
+        optionsDiv.innerHTML = '';
+        
+        let shuffled = [...currentWordObj.letters].sort(() => Math.random() - 0.5);
+        shuffled.forEach(char => {
+            const btn = document.createElement('div');
+            btn.className = 'quiz-option';
+            btn.innerText = char;
+            btn.onclick = () => {
+                if(char === currentWordObj.letters[currentStep]) {
+                    btn.classList.add('correct');
+                    btn.onclick = null;
+                    currentStep++;
+                    updateWordDisplay();
+                    if(currentStep === currentWordObj.letters.length) {
+                        score += 50; showPopup("كلمة رائعة! 🎉");
+                        setTimeout(generateWordRound, 1500);
+                        document.getElementById('score').innerText = score;
+                    }
+                } else {
+                    btn.classList.add('wrong');
+                    setTimeout(() => btn.classList.remove('wrong'), 500);
+                }
+            };
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function updateWordDisplay() {
+        let display = "";
+        for(let i=0; i<currentWordObj.letters.length; i++) {
+            display += (i < currentStep) ? currentWordObj.letters[i] : "_ ";
+        }
+        document.getElementById('word-display').innerText = display;
+    }
+
+    function endGame() { gameActive = false; showPopup("أنت مذهل! نقاطك: " + score); setTimeout(() => location.reload(), 3000); }
+</script>
+</body>
+</html>
